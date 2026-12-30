@@ -54,7 +54,7 @@ export async function dataBarisCheckpoint(input: {
     studentId: input.studentId,
     kelasLabel: input.kelasLabel,
     period: input.period,
-    seed: hashSeed(input.studentId, input.period),
+    seed: hashSeed(input.studentId, input.period) >>> 1, // batasi ke 31-bit agar muat di kolom int4 (audit-only)
     numerasi: 0,
     literasi: 0,
     total: 0,

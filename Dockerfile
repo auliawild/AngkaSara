@@ -22,7 +22,11 @@ COPY . .
 # URL palsu hanya utk resolusi env() saat generate; tak ada koneksi DB di tahap ini.
 RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" \
     npx prisma generate --config prisma/postgres/prisma.config.ts
-RUN npm run build
+# DATABASE_URL harus ikut di-set saat build: src/lib/db.ts memilih driver adapter dari
+# skema URL, dan tanpa env ini ia jatuh ke SQLite → bentrok dengan client Postgres saat
+# Next mengumpulkan page data. URL palsu; tidak ada koneksi DB di tahap build.
+RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" \
+    npm run build
 
 # ---------- runner: image aplikasi (hanya artefak standalone) ----------
 FROM node:24-alpine AS runner

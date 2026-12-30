@@ -39,7 +39,7 @@ function tokenSecret(): Uint8Array {
   return new TextEncoder().encode(s);
 }
 function seedAcak(): number {
-  return crypto.getRandomValues(new Uint32Array(1))[0];
+  return crypto.getRandomValues(new Uint32Array(1))[0] >>> 1; // batasi ke 31-bit agar muat di kolom int4 (seed)
 }
 async function signToken(claims: Record<string, unknown>, studentId: string): Promise<string> {
   return new SignJWT({ ...claims })

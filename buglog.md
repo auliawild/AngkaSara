@@ -153,6 +153,16 @@
   Reboot, buka Docker Desktop sekali (aktifkan WSL2). Verifikasi: `docker compose version`.
 - **Status:** Node ✅ (portable) · Docker ⛔ pending user. DB/migrate/auth/UI menunggu Docker.
 
+
+## DB-01 — Seed uint32 overflow kolom `integer` → Check Point gagal untuk ~50% siswa
+- **Gejala:** Uji coba 100 siswa (2026-07-30) — request siswa "tidak jalan" sporadis; UI "Gagal menyiapkan Check Point. Coba lagi.", berulang sangat cepat di log app. **Bukan** jaringan (link 100 Mb/s): request sampai ke app (HTTP 200 lokal 3 ms) & ke DB, gagal di **INSERT**.
+- **Sebab:** Kolom `CheckpointResult.seed` bertipe `integer` (maks 2.147.483.647) tapi seed di-generate uint32 (s.d. 4.294.967.295):
+  - Check Point: `seed: hashSeed(studentId, period)` di `src/server/checkpoint.ts:71` — **deterministik per siswa**, jadi ~50% siswa (studentId nge-hash > 2^31) **selalu** gagal (bukan acak). DB: `ERROR: value "…" is out of range for type integer`.
+  - Arena & diagnostik: `seedAcak()` = `crypto.getRandomValues(Uint32Array(1))[0]` di `src/server/skiba.ts` & `src/server/simulasi.ts`.
+- **Solusi:** Cap seed ke 31-bit dengan `>>> 1` (0..2.147.483.647, muat `int4`) di ketiga lokasi. Aman: kolom `seed` hanya audit — soal dibangun dari kolom `payload` + `hashSeed`/`studentKey` internal `buildCheckpoint`, seed numerik tak pernah dibaca ulang. Tanpa migrasi DB; baris lama utuh. Opsi jangka panjang bila butuh entropi penuh: `seed` → `bigint` + Prisma `BigInt`.
+- **Deploy:** `docker compose build app` (butuh `network: host`) lalu `docker compose up -d` (swap ~3 dtk; `db` tak tersentuh, `migrate` idempoten). Pasca-redeploy Next.js muncul error transient `Failed to find Server Action` untuk tab yang dibuka sebelum swap → siswa cukup **reload halaman**.
+- **Status:** ✅ solved (terverifikasi live: 0 range-error pasca-swap; checkpoint baru terus terbuat dengan seed valid).
+
 ---
 
 <!-- Template:
